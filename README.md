@@ -26,11 +26,52 @@ box(40, 30, 20).fillet(3).shell(2, open="top").export("cup.stl", "cup.3mf", "cup
 ## インストール
 
 ```bash
-pip install -e .          # 形状カーネルに OpenCascade（cadquery-ocp）を使う
+pip install -e .          # 形状カーネルに OpenCascade（cadquery-ocp-novtk）を使う
+pip install -e ".[mcp]"   # Claude デスクトップアプリから使うなら
 pip install -e ".[test]"  # テストも走らせるなら
 ```
 
-Python 3.10 以上。
+Python 3.11 以上。ディスクは 500MB ほど使う（ほとんどが OpenCascade）。
+
+## Claude デスクトップアプリから使う
+
+Sculta は MCP サーバーとして動くので、Claude デスクトップアプリのチャットで
+「角の丸い 40×30×20 の小物入れを STL で」と頼むだけで、形をつくってファイルに書き出せる。
+Claude は書き出す前に、前と後ろから見たプレビュー画像を見て形を確かめられる。
+
+### Windows での入れ方（PowerShell・管理者権限はいらない）
+
+```powershell
+python --version                       # 3.11〜3.14 なら OK（python.org 版がおすすめ）
+python -m venv $HOME\sculta-env
+& $HOME\sculta-env\Scripts\pip install "sculta[mcp] @ https://github.com/okada-OSS/-/archive/refs/heads/claude/gracious-allen-6picar.zip"
+& $HOME\sculta-env\Scripts\sculta-mcp --install
+```
+
+最後のコマンドが Claude デスクトップの設定ファイル（`%APPDATA%\Claude\claude_desktop_config.json`）に
+Sculta を足す。ほかの設定はそのまま残し、元のファイルは `.bak` として残る。
+そのあと **Claude デスクトップアプリをタスクトレイからも完全に終了して** 開き直すと、ツールに「sculta」が出る。
+
+- 書き出し先は `ドキュメント\Sculta`。変えたいときは `sculta-mcp --install --output-dir D:\3d` のようにする。
+  Sculta が書き出せるのはこのフォルダの中だけ。
+- ツールが出てこないときは、Claude の **設定 → 開発者 → 構成を編集** で開いたファイルに、
+  `sculta-mcp --print-config` が表示する内容が入っているか確かめる
+  （Microsoft Store 版の Python だと、書き込み先が別の場所に変わることがある）。
+- macOS・Linux も同じ手順（パスを `~/sculta-env/bin/...` に読み替える）。
+
+### Claude が使えるツール
+
+| ツール | すること |
+|---|---|
+| `preview_shape` | 式から形をつくり、寸法・体積と、前と後ろから見たプレビュー画像を返す（書き出さない） |
+| `make_shape` | 形をつくって `.stl` `.3mf` `.glb` `.step` に書き出す。`on_floor` で底を z=0 にそろえる |
+| `list_outputs` | 出力フォルダの場所と、書き出したファイルの一覧 |
+
+形の計算は毎回別のプロセスで行うので、OpenCascade が落ちたり止まったり（180 秒で打ち切り）しても
+サーバーは生き残り、Claude に理由が返る。
+
+式の中で使えるのは Sculta の関数とメソッド、それに簡単な数学だけ。`_` で始まる名前や `open`、
+ファイルを好きな場所に書く `.export()` などは使えないようにしてある。
 
 ## コマンドラインから（Claude Code から使うとき）
 
