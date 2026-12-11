@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import math
 import sys
 
@@ -23,10 +24,47 @@ NAMES = {
 }
 
 
+_ALLOWED_NODES = (
+    ast.Expression, ast.Call, ast.Attribute, ast.Name, ast.Load, ast.Constant,
+    ast.keyword, ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.IfExp,
+    ast.List, ast.Tuple, ast.Starred, ast.Subscript, ast.Slice,
+    ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow,
+    ast.BitAnd, ast.BitOr, ast.USub, ast.UAdd, ast.Not, ast.And, ast.Or,
+    ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE,
+)
+
+
+# 式の中で呼べるメソッド。export（好きな場所に書き出せてしまう）と occ（中身の OCC）は除く
+METHODS = {
+    "fillet", "chamfer", "shell", "cut", "union", "intersect",
+    "move", "rotate", "scale", "mirror", "on_floor",
+    "volume", "area", "size", "bbox",
+}
+
+
+def _check_syntax(tree: ast.AST) -> None:
+    """形づくりに要る書き方だけを許す（_ で始まる名前や内包表記などで外へ抜けられないように）。"""
+    for node in ast.walk(tree):
+        if not isinstance(node, _ALLOWED_NODES):
+            raise ScultaError(f"式の中では {type(node).__name__} は使えません。")
+        if isinstance(node, ast.Attribute) and node.attr not in METHODS:
+            raise ScultaError(
+                f".{node.attr} は式の中では使えません。使えるのは {', '.join(sorted(METHODS))} です。"
+                + ("書き出しは -o（MCP では files）で指定してください。" if node.attr == "export" else "")
+            )
+        if isinstance(node, ast.Name) and node.id not in NAMES:
+            raise ScultaError(f"{node.id} という名前はありません。使えるのは {', '.join(NAMES)} です。")
+
+
 def evaluate(expr: str) -> Shape:
     """式を評価して Shape を返す。"""
     try:
-        result = eval(compile(expr, "<sculta>", "eval"), {"__builtins__": {}}, dict(NAMES))
+        tree = ast.parse(expr, "<sculta>", "eval")
+    except SyntaxError as e:
+        raise ScultaError(f"式の書き方がまちがっています: {e.msg}") from None
+    _check_syntax(tree)
+    try:
+        result = eval(compile(tree, "<sculta>", "eval"), {"__builtins__": {}}, dict(NAMES))
     except ScultaError:
         raise
     except SyntaxError as e:
