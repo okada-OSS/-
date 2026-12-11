@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sculta"
+version = "0.1.0"
+description = "1行の式で立体をつくり、STL・3MF・GLB・STEPに書き出す"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["cadquery-ocp>=7.7", "numpy>=1.24"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+sculta = "sculta.cli:main"
+
+[tool.setuptools]
+packages = ["sculta"]
